@@ -267,6 +267,15 @@ def test_skip_non_task_yaml(repo: Path) -> None:
     assert _run(repo).returncode == 0
 
 
+def test_malformed_yaml(repo: Path) -> None:
+    _setup(repo, {"task/hello/hello.yaml": "apiVersion: [\n"})
+    r = _run(repo, fail=True)
+    assert r.returncode == 1
+    assert r.stdout == ""
+    assert r.stderr.startswith("ERROR: task/hello/hello.yaml: invalid YAML: ")
+    assert "line 2, column 1" in r.stderr
+
+
 def test_empty_repo(repo: Path) -> None:
     _setup(repo, {"README.md": "# empty\n"})
     assert _run(repo).returncode == 0
