@@ -59,12 +59,12 @@ is_kustomized_task() {
     if [[ ! -f "$kt_config_file" ]]; then
         return 1
     fi
-    for resource in $(yq '.resources[]'); do
+    while IFS= read -r resource; do
         real_path=$(realpath "${task_dir}/${resource}")
         if [[ ! "${real_path%/*}" =~ ^${task_dir} ]]; then
             return 0
         fi
-    done
+    done < <(yq '.resources[]' "$kt_config_file")
     # Most of the tasks are not kustomized
     return 1
 }
