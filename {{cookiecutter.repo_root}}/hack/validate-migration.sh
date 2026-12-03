@@ -66,7 +66,6 @@ wrapped_diff() {
 
 
 prepare_pipelines() {
-    local -a pl_names_in_config
     local pushed_pipelines
 
     mkdir -p "${WORK_DIR}/pipelines/pushed"
@@ -77,7 +76,6 @@ prepare_pipelines() {
     )
 
     while read -r pl_name pl_bundle; do
-        pl_names_in_config+=("$pl_name")
         pl_file="${WORK_DIR}/pipelines/pushed/${pl_name}.yaml"
         info "fetch pipeline $pl_name from bundle $pl_bundle -> $pl_file"
         tkn bundle list "$pl_bundle" pipeline "$pl_name" -o yaml >"$pl_file"
