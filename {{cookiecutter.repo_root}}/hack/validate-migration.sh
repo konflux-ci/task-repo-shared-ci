@@ -35,6 +35,7 @@ declare -r LABEL_TASK_VERSION=app.kubernetes.io/version
 
 WORK_DIR=$(mktemp -d --suffix=-validate-migrations)
 declare -r WORK_DIR
+trap 'rm -rf "$WORK_DIR"' EXIT
 
 : "${DEFAULT_BRANCH:=main}"
 declare -r DEFAULT_BRANCH
@@ -138,11 +139,7 @@ check_apply_on_pipelines() {
 # Run shellcheck against the given migration file without rules customization.
 # Developers could write inline shellcheck rules.
 check_pass_shellcheck() {
-    local -r migration_file=$1
-    if shellcheck -s bash "$migration_file"; then
-        return 0
-    fi
-    return 1
+    shellcheck -s bash "$1"
 }
 
 # Determine if a task is a normal task. 0 returns if it is, otherwise 1 is returned.
