@@ -219,6 +219,29 @@ class TestCheckCommand:
             """
         )
 
+    def test_paths_filter_new_tasks(self, repo_path: Path) -> None:
+        """Only check new tasks under the specified paths."""
+        repo = create_repo(
+            repo_path,
+            {
+                "task/task1/task1.yaml": task("task1", version=None),
+                "task/task2/task2.yaml": task("task2", "invalid-version"),
+            },
+        )
+
+        result = run_versioning_script(
+            repo.path, "check", "--base-ref", "HEAD~1", "task/task1", expect_failure=True
+        )
+
+        assert result.returncode == 1
+        assert result.stdout == ""
+        assert result.stderr == dedent(
+            """\
+            Error: task/task1/task1.yaml: Missing app.kubernetes.io/version label
+            Error: task/task1/task1.yaml: CHANGELOG.md missing at task/task1/CHANGELOG.md. Use 'hack/versioning.py new-changelog task/task1' to create one.
+            """
+        )
+
     def test_new_task_valid(self, repo_path: Path) -> None:
         """New task with version and CHANGELOG should pass."""
         repo = create_repo(
