@@ -1,12 +1,13 @@
 # check-kustomize-build-workflow-modified task
 
-Testing task that modifies "check-kustomize-build-workflow" task. It's purpose is to verify that the github
-workflow "check-kustomize-build" and the associated scripts "verify-manifests.sh" and
-"build-manifests.sh" work as expected. 
+Dummy task whose purpose is to:
 
-If this modified task manifest (the yaml file) is not part of the PR, the github workflow check fails.
+1. Make it easier to test the behavior of the scripts and workflows in this repo
+2. Provide an example of the repo layout that the workflows expect to operate on
 
 ## Workspaces
 |name|description|optional|
 |---|---|---|
 |source|Workspace with the source code (at subpath /source)|false|
+
+## Additional info
