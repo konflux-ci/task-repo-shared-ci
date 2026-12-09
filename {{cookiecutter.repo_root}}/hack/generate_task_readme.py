@@ -1,20 +1,61 @@
 #!/usr/bin/env python3
-import argparse
-from pathlib import Path
+# /// script
+# requires-python = ">=3.11"
+# dependencies = [
+#   "pyyaml==6.0.2",
+# ]
+# ///
 
 # <TEMPLATED FILE!>
 # This file comes from the templates at https://github.com/konflux-ci/task-repo-shared-ci.
 # Please consider sending a PR upstream instead of editing the file directly.
 # See the SHARED-CI.md document in this repo for more details.
 
+import subprocess
+import sys
+from collections.abc import Iterator
+from pathlib import Path
+
 import yaml
 
+
+def catalog_root() -> Path:
+    try:
+        out = subprocess.check_output(
+            ["git", "rev-parse", "--show-toplevel"],
+            text=True,
+            stderr=subprocess.DEVNULL,
+        )
+        return Path(out.strip())
+    except (OSError, subprocess.CalledProcessError):
+        return Path(__file__).resolve().parent.parent
+
+
+def is_task_file(path: Path, root: Path) -> bool:
+    rel = path.relative_to(root)
+    match rel.parts:
+        case ["task", task_dir, *_, task_file] if task_file.endswith(".yaml"):
+            return task_file.removesuffix(".yaml") == task_dir
+        case _:
+            return False
+
+
+def iter_task_files(root: Path) -> Iterator[Path]:
+    task_root = root / "task"
+    if not task_root.is_dir():
+        return
+    for path in sorted(task_root.rglob("*.yaml")):
+        if is_task_file(path, root):
+            yield path
+
 WARNING_HEADING = "## Warning"
+PARAMETERS_HEADING = "## Parameters"
+RESULTS_HEADING = "## Results"
+WORKSPACES_HEADING = "## Workspaces"
 ADDITIONAL_INFO_HEADING = "## Additional info"
 H1_PREFIX = "# "
 
-
-def get_preserved_sections(readme_text):
+def get_preserved_sections(readme_text: str) -> tuple[list[str], list[str]]:
     """Return the manually maintained Warning and Additional info sections."""
     warning_lines = []
     additional_info_lines = []
@@ -43,7 +84,7 @@ def get_preserved_sections(readme_text):
     return warning_lines, additional_info_lines
 
 
-def get_parameter_rows(parameters):
+def get_parameter_rows(parameters: list[dict]) -> list[str]:
     """Return README table rows for Task parameters."""
     parameter_rows = []
     for parameter in parameters:
@@ -51,7 +92,7 @@ def get_parameter_rows(parameters):
         if default is None:
             default = ""
         elif default == "":
-            default = '""'
+            default = "\"\""
         required = "true" if "default" not in parameter else "false"
         row = "|{}|{}|{}|{}|".format(
             parameter.get("name", ""),
@@ -63,9 +104,9 @@ def get_parameter_rows(parameters):
     return parameter_rows
 
 
-def generate_readme(task_path, readme_path):
+def generate_readme(task_path: Path, readme_path: Path) -> None:
     """Generate a Task README while preserving manually maintained sections."""
-    with open(task_path, 'r') as task_file:
+    with open(task_path, "r") as task_file:
         task_data = yaml.safe_load(task_file)
 
     try:
@@ -92,7 +133,7 @@ def generate_readme(task_path, readme_path):
     parameters = spec.get("params", [])
     if parameters:
         sections.extend([
-            "## Parameters",
+            PARAMETERS_HEADING,
             "|name|description|default value|required|",
             "|---|---|---|---|",
         ])
@@ -102,12 +143,12 @@ def generate_readme(task_path, readme_path):
     results = spec.get("results", [])
     if results:
         sections.extend([
-            "## Results",
+            RESULTS_HEADING,
             "|name|description|",
             "|---|---|",
         ])
         sections.extend(
-            f"|{result.get('name', '')}|{result.get('description', '')}|"
+            "|{}|{}|".format(result.get("name", ""), result.get("description", ""))
             for result in results
         )
         sections.append("")
@@ -115,7 +156,7 @@ def generate_readme(task_path, readme_path):
     workspaces = spec.get("workspaces", [])
     if workspaces:
         sections.extend([
-            "## Workspaces",
+            WORKSPACES_HEADING,
             "|name|description|optional|",
             "|---|---|---|",
         ])
@@ -142,26 +183,34 @@ def generate_readme(task_path, readme_path):
         return
 
     readme_path.write_text(rendered_readme, encoding="utf-8")
+    print(f"README updated: {readme_path}")
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("task_path", type=Path, help="Path to the Tekton Task YAML")
-    parser.add_argument("readme_path", type=Path, help="Path to the output README")
-    args = parser.parse_args()
+def main() -> None:
+    if "--help" in sys.argv or "-h" in sys.argv:
+        print("Generate README.md files for Tekton Tasks from their YAML definitions.")
+        print("Usage: uv run hack/generate_task_readme.py")
+        print()
+        print("Auto-discovers task YAML files under task/ and generates or updates README.md.")
+        sys.exit(0)
 
-    if not args.task_path.is_file():
-        parser.error(f"Task file not found: {args.task_path}")
+    root = catalog_root()
+    errors = []
+    for task_file in iter_task_files(root):
+        readme_path = task_file.parent / "README.md"
+        try:
+            generate_readme(task_file, readme_path)
+        except yaml.YAMLError as error:
+            errors.append(f"Could not load Task YAML at {task_file}: {error}")
+        except (OSError, UnicodeError) as error:
+            errors.append(f"Could not read the Task YAML or README: {error}")
+        except NotImplementedError as error:
+            errors.append(str(error))
+    if errors:
+        for error in errors:
+            print(error, file=sys.stderr)
+        sys.exit(1)
 
-    try:
-        generate_readme(args.task_path, args.readme_path)
-    except yaml.YAMLError as error:
-        parser.exit(1, f"Could not load Task YAML at {args.task_path}: {error}\n")
-    except (OSError, UnicodeError) as error:
-        parser.exit(1, f"Could not read the Task YAML or README: {error}\n")
-    except NotImplementedError as error:
-        parser.exit(1, f"{error}\n")
 
-
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()
