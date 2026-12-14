@@ -9,3 +9,5 @@ Dummy task whose purpose is to:
 |name|description|optional|
 |---|---|---|
 |source|Workspace with the source code (at subpath /source)|false|
+
+## Additional info
