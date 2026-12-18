@@ -157,6 +157,47 @@ Each entry must specify a task `path` and at least one of `steps` or `sidecars`.
 The script reports stale exceptions — entries that reference steps, sidecars, or task files that no longer exist or are now compliant.
 
 
+### Task READMEs
+
+- script: [`hack/generate_task_readme.py`](hack/generate_task_readme.py)
+  - Generates README files from Tekton Task definitions.
+- workflow: [`.github/workflows/check-task-readmes.yaml`](.github/workflows/check-task-readmes.yaml)
+  - Checks for README drift on pull requests and merge groups and fails if a README needs to be created or updated.
+
+Run `uv run hack/generate_task_readme.py` to regenerate the READMEs locally.
+The script finds YAML files under `task/<task-name>/` whose filename matches
+`<task-name>.yaml` and writes a `README.md` next to each one. This supports both
+`task/<task-name>/<task-name>.yaml` and versioned layouts such as
+`task/<task-name>/0.1/<task-name>.yaml`.
+
+#### Supported README format
+
+- `## Warning` goes above the task title. The generator preserves this section when it has content.
+- `# {task-name} task` uses the task's `metadata.name`.
+- The task description comes from `spec.description`, when present.
+- `## Parameters` lists `name`, `description`, `default value`, and `required`.
+- `## Results` lists `name` and `description`.
+- `## Workspaces` lists `name`, `description`, and `optional`.
+- `## Additional info` goes at the end. Put custom notes here to preserve them across regeneration.
+
+The generator includes the Parameters, Results, and Workspaces sections when
+the task declares entries for them.
+
+#### Opting out
+
+If your repository uses an incompatible README format, add these paths to the
+existing `skip` list in `.cruft.json` to exclude them from future shared CI updates.
+If the files are already present, remove them from the repository to disable the check.
+
+```json
+{
+  "skip": [
+    "hack/generate_task_readme.py",
+    ".github/workflows/check-task-readmes.yaml"
+  ]
+}
+```
+
 ### Task migration
 
 - script: [`hack/create-task-migration.sh`](hack/create-task-migration.sh)
