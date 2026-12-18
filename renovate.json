@@ -1,45 +1,20 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
-    "config:base",
-    "helpers:pinGitHubActionDigestsToSemver"
+    "config:recommended",
+    ":disableDependencyDashboard",
+    "github>konflux-ci/build-renovate-presets//default.jsonc"
   ],
-  "dependencyDashboard": false,
-  "prConcurrentLimit": 40,
   "gomod": {
     "packageRules": [
       {
         "matchFileNames": ["ta-generator/**"],
         "groupName": "ta-generator",
         "schedule": ["monthly"]
-      },
-      {
-        "matchDepTypes": ["indirect"],
-        "enabled": false
       }
     ]
   },
   "packageRules": [
-    {
-      "groupName": "github-actions",
-      "matchManagers": [
-        "github-actions"
-      ],
-      "schedule": [
-        "on sunday"
-      ]
-    },
-    {
-      "matchManagers": [
-        "github-actions"
-      ],
-      "matchUpdateTypes": [
-        "minor",
-        "patch",
-        "pin"
-      ],
-      "automerge": true
-    },
     {
       "matchDepNames": [
         "konflux-ci",
@@ -48,12 +23,6 @@
       "schedule": [
         "on sunday"
       ]
-    },
-    {
-      "matchDepNames": [
-        "python"
-      ],
-      "enabled": false
     }
   ],
   "customManagers": [
