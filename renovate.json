@@ -23,12 +23,8 @@
   "customManagers": [
     {
       "customType": "regex",
-      "fileMatch": [
-        ".github/workflows/run-task-tests.yaml"
-      ],
-      "matchStrings": [
-        "ref:\\s+(?<currentDigest>[a-f0-9]{40})"
-      ],
+      "managerFilePatterns": ["**/.github/workflows/run-task-tests.yaml"],
+      "matchStrings": ["ref:\\s+(?<currentDigest>[a-f0-9]{40})"],
       "currentValueTemplate": "main",
       "depNameTemplate": "konflux-ci",
       "packageNameTemplate": "https://github.com/konflux-ci/konflux-ci",
@@ -36,9 +32,7 @@
     },
     {
       "customType": "regex",
-      "fileMatch": [
-        "\\.github/workflows/check-task-migration\\.yaml$"
-      ],
+      "managerFilePatterns": ["**/.github/workflows/check-task-migration.yaml"],
       "matchStrings": [
         "pipeline_version:\\s+(?<currentValue>v\\d+\\.\\d+\\.\\d+)"
       ],
