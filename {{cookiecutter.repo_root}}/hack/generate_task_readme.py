@@ -11,6 +11,7 @@
 # Please consider sending a PR upstream instead of editing the file directly.
 # See the SHARED-CI.md document in this repo for more details.
 
+import re
 import subprocess
 import sys
 from collections.abc import Iterator
@@ -48,40 +49,52 @@ def iter_task_files(root: Path) -> Iterator[Path]:
         if is_task_file(path, root):
             yield path
 
-WARNING_HEADING = "## Warning"
 PARAMETERS_HEADING = "## Parameters"
 RESULTS_HEADING = "## Results"
 WORKSPACES_HEADING = "## Workspaces"
-ADDITIONAL_INFO_HEADING = "## Additional info"
-H1_PREFIX = "# "
+GENERATED_SECTION_HEADINGS = {PARAMETERS_HEADING, RESULTS_HEADING, WORKSPACES_HEADING}
+FENCE_PATTERN = re.compile(
+    r"""
+    [ ]{0,3}                        # Up to three leading spaces
+    (?P<marker>`{3,}|~{3,})          # At least three backticks or tildes
+    (?P<trailing_text>.*)            # Language tag or other text after the marker
+    """,
+    re.VERBOSE,
+)
 
-def get_preserved_sections(readme_text: str) -> tuple[list[str], list[str]]:
-    """Return the manually maintained Warning and Additional info sections."""
-    warning_lines = []
-    additional_info_lines = []
-    in_warning = False
-    in_additional_info = False
 
-    for line in readme_text.splitlines():
-        if line == WARNING_HEADING:
-            in_warning = True
-            in_additional_info = False
-            continue
-        elif line == ADDITIONAL_INFO_HEADING:
-            in_warning = False
-            in_additional_info = True
-            additional_info_lines.append(line)
-            continue
-        elif line.startswith(H1_PREFIX) and not in_additional_info:
-            in_warning = False
-            in_additional_info = False
+def get_preserved_sections(readme_text: str) -> str:
+    """Keep level-two sections that are outside the generated README content."""
+    preserved_lines: list[str] = []
+    preserve_section = False
+    open_fence = ""
 
-        if in_warning:
-            warning_lines.append(line)
-        elif in_additional_info:
-            additional_info_lines.append(line)
+    for line in readme_text.splitlines(keepends=True):
+        fence_match = FENCE_PATTERN.fullmatch(line.rstrip("\r\n"))
+        if open_fence:
+            if fence_match:
+                fence = fence_match["marker"]
+                trailing_text = fence_match["trailing_text"]
+                if fence.startswith(open_fence) and not trailing_text.strip():
+                    open_fence = ""
+        elif fence_match:
+            open_fence = fence_match["marker"]
+        else:
+            heading = line.rstrip()
+            if heading.startswith("# "):
+                preserve_section = False
+            elif heading.startswith("## ") or heading == "##":
+                preserve_section = heading not in GENERATED_SECTION_HEADINGS
 
-    return warning_lines, additional_info_lines
+        if preserve_section:
+            preserved_lines.append(line)
+
+    return "".join(preserved_lines)
+
+
+def _table_row(*cells: object) -> str:
+    escaped_cells = (str(cell).replace("|", r"\|") for cell in cells)
+    return "|" + "|".join(escaped_cells) + "|"
 
 
 def get_parameter_rows(parameters: list[dict]) -> list[str]:
@@ -94,7 +107,7 @@ def get_parameter_rows(parameters: list[dict]) -> list[str]:
         elif default == "":
             default = "\"\""
         required = "true" if "default" not in parameter else "false"
-        row = "|{}|{}|{}|{}|".format(
+        row = _table_row(
             parameter.get("name", ""),
             parameter.get("description", ""),
             default,
@@ -121,7 +134,7 @@ def _generate_results_section(results: list[dict]) -> list[str]:
         "|---|---|",
     ]
     sections.extend(
-        "|{}|{}|".format(result.get("name", ""), result.get("description", ""))
+        _table_row(result.get("name", ""), result.get("description", ""))
         for result in results
     )
     return sections
@@ -134,7 +147,7 @@ def _generate_workspaces_section(workspaces: list[dict]) -> list[str]:
         "|---|---|---|",
     ]
     sections.extend(
-        "|{}|{}|{}|".format(
+        _table_row(
             workspace.get("name", ""),
             workspace.get("description", ""),
             str(bool(workspace.get("optional", False))).lower(),
@@ -157,14 +170,7 @@ def generate_readme(task_path: Path, readme_path: Path) -> None:
     metadata = task_data.get("metadata", {})
     spec = task_data.get("spec", {})
     name = metadata.get("name", "")
-    warning_lines, additional_info_lines = get_preserved_sections(readme_text)
-
-    sections = []
-    warning_content = "\n".join(warning_lines).strip()
-    if warning_content:
-        sections.extend([WARNING_HEADING, warning_content, ""])
-
-    sections.extend([f"# {name} task", ""])
+    sections = [f"# {name} task", ""]
 
     description = spec.get("description")
     if description:
@@ -184,14 +190,16 @@ def generate_readme(task_path: Path, readme_path: Path) -> None:
     if workspaces:
         sections.extend(_generate_workspaces_section(workspaces))
 
-    rendered_readme = "\n".join(sections)
-
-    if additional_info_lines:
-        rendered_readme += "\n\n" + "\n".join(additional_info_lines)
+    generated_readme = "\n".join(sections).rstrip("\n") + "\n"
+    if readme_text == generated_readme:
+        preserved_sections = ""
     else:
-        rendered_readme += "\n\n" + ADDITIONAL_INFO_HEADING
+        existing_sections = readme_text.removeprefix(generated_readme + "\n")
+        preserved_sections = get_preserved_sections(existing_sections)
 
-    rendered_readme += "\n"
+    rendered_readme = generated_readme
+    if preserved_sections:
+        rendered_readme += "\n" + preserved_sections
 
     if rendered_readme == readme_text:
         print(f"README is already up to date: {readme_path}")

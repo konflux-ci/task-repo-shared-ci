@@ -17,5 +17,4 @@ can be placed directly under task/${task_name}/ without a version folder.
 |---|---|
 |SOURCE_ARTIFACT|The Trusted Artifact URI pointing to the artifact with the application source code.|
 
-
 ## Additional info

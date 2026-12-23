@@ -172,21 +172,31 @@ The script finds YAML files under `task/<task-name>/` whose filename matches
 
 #### Supported README format
 
-- `## Warning` goes above the task title. The generator preserves this section when it has content.
 - `# {task-name} task` uses the task's `metadata.name`.
 - The task description comes from `spec.description`, when present.
 - `## Parameters` lists `name`, `description`, `default value`, and `required`.
 - `## Results` lists `name` and `description`.
 - `## Workspaces` lists `name`, `description`, and `optional`.
-- `## Additional info` goes at the end. Put custom notes here to preserve them across regeneration.
 
 The generator includes the Parameters, Results, and Workspaces sections when
 the task declares entries for them.
 
+The generator replaces the title, description, and the three generated sections.
+It keeps other level-two sections, such as `## Warning`, `## Configuration`,
+and `## Additional info`, and moves them below the generated sections in their
+original relative order.
+
+When a repository first picks up this workflow, its README check can fail if
+task READMEs are missing or differ from the generated output. Before
+regenerating, move any custom prose from the description or generated sections
+into a separate `##` section. Then run `uv run hack/generate_task_readme.py`,
+review the diff, and commit the README changes with the shared CI update.
+
 #### Opting out
 
 If your repository uses an incompatible README format, add these paths to the
-existing `skip` list in `.cruft.json` to exclude them from future shared CI updates.
+`skip` list in `.cruft.json` to exclude them from future shared CI updates.
+Create the `skip` list if it is missing and keep any existing entries.
 If the files are already present, remove them from the repository to disable the check.
 
 ```json
