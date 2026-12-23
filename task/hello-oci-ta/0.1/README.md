@@ -17,3 +17,4 @@ Dummy task whose purpose is to:
 |---|---|
 |SOURCE_ARTIFACT|The Trusted Artifact URI pointing to the artifact with the application source code.|
 
+## Additional info
